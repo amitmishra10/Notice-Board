@@ -111,7 +111,7 @@ export default function Home() {
           <div className="flex items-center gap-3">
             <span className="text-2xl">📌</span>
             <h1 className="text-2xl font-black tracking-tight text-slate-900">
-              NoticeBoard
+              Notice Board
             </h1>
           </div>
           
