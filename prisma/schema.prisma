@@ -7,12 +7,28 @@ generator client {
   provider = "prisma-client-js"
 }
 
-// Assignment Schema
+// 1. Category Enum Definition
+enum Category {
+  EXAM
+  EVENT
+  ACADEMIC
+  GENERAL
+}
+
+// 2. Priority Enum Definition
+enum Priority {
+  URGENT
+  NORMAL
+}
+
+// 3. Notice Model
 model Notice {
   id          Int      @id @default(autoincrement())
-  title       String   
-  body        String   
-  category    String   // EXAM, EVENT, GENERAL
-  priority    String   // URGENT, NORMAL
-  publishDate DateTime @default(now())
+  title       String   @db.VarChar(100)                     
+  body        String   @db.Text                             
+  category    Category                                      
+  priority    Priority @default(NORMAL)                     
+  publishDate DateTime @default(now())                      
+
+  @@map("notices")
 }
