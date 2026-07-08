@@ -1,0 +1,18 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Assignment Schema
+model Notice {
+  id          Int      @id @default(autoincrement())
+  title       String   
+  body        String   
+  category    String   // EXAM, EVENT, GENERAL
+  priority    String   // URGENT, NORMAL
+  publishDate DateTime @default(now())
+}
