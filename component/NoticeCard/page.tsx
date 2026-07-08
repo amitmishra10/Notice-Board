@@ -1,7 +1,5 @@
 import React from 'react';
-// import NoticeCard from '../component/NoticeCard/page';
 
-// TypeScript ke liye Type/Interface define kiya
 interface Notice {
   id: number;
   title: string;
