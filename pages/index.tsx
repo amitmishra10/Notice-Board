@@ -7,143 +7,172 @@ import { apiService } from '../utils/apiService';
 
 export default function Home() {
   const [notices, setNotices] = useState<any[]>([]);
+  const [filteredNotices, setFilteredNotices] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  
-  // Edit logic variables inside home
-  const [editId, setEditId] = useState<number | null>(null);
-  const [editTitle, setEditTitle] = useState('');
-  const [editBody, setEditBody] = useState('');
+  const [mounted, setMounted] = useState(false);
+  const [activeCategory, setActiveCategory] = useState('ALL');
 
-  // 1. GET INTEGRATION ON HOME PAGE LOAD
+  // Modals Controller states
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingNotice, setEditingNotice] = useState<any | null>(null);
+  const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
+
   const loadNotices = async () => {
     try {
       setLoading(true);
       const data = await apiService.getAllNotices();
       setNotices(data);
+      setFilteredNotices(data);
     } catch (err: any) {
-      alert(err.message);
+      console.error(err.message);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
+    setMounted(true);
     loadNotices();
   }, []);
 
-  // 2. DELETE INTEGRATION ON HOME
-  const handleDelete = async (id: number) => {
-    if (!confirm('Uda dein is notice ko?')) return;
+  useEffect(() => {
+    if (activeCategory === 'ALL') {
+      setFilteredNotices(notices);
+    } else {
+      setFilteredNotices(notices.filter(n => n.category === activeCategory));
+    }
+  }, [activeCategory, notices]);
+
+  const executeCustomDelete = async () => {
+    if (!deleteTargetId) return;
     try {
-      await apiService.deleteNotice(id);
-      setNotices((prev) => prev.filter((n) => n.id !== id));
+      await apiService.deleteNotice(deleteTargetId);
+      setNotices((prev) => prev.filter((n) => n.id !== deleteTargetId));
+      setDeleteTargetId(null);
     } catch (err: any) {
       alert(err.message);
     }
   };
 
-  // 3. PUT (Update/Edit Save) INTEGRATION ON HOME
-  const handleUpdateSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editId) return;
-
-    // Find existing to preserve category/priority or change them if needed
-    const existing = notices.find((n) => n.id === editId);
-
-    try {
-      await apiService.updateNotice(editId, {
-        title: editTitle,
-        body: editBody,
-        category: existing?.category || 'GENERAL',
-        priority: existing?.priority || 'NORMAL'
-      });
-      
-      // Reset edit state and refresh data
-      setEditId(null);
-      loadNotices();
-    } catch (err: any) {
-      alert(err.message);
-    }
+  const handleEditTrigger = (notice: any) => {
+    setEditingNotice(notice);
+    setIsModalOpen(true);
   };
 
-  const startEdit = (notice: any) => {
-    setEditId(notice.id);
-    setEditTitle(notice.title);
-    setEditBody(notice.body);
+  const handleCloseModal = () => {
+    setIsModalOpen(false);
+    setEditingNotice(null);
   };
+
+  if (!mounted) return null;
 
   return (
-    <div className="min-h-screen bg-slate-100 p-6 font-sans">
-      <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-6">
-        
-        {/* Left Side: Dynamic Forms Pane */}
-        <div className="bg-white p-5 rounded-xl shadow-sm border h-fit">
-          {editId ? (
-            /* PUT/EDIT Inline Form */
-            <form onSubmit={handleUpdateSave} className="space-y-4">
-              <h2 className="text-lg font-bold text-blue-600">✏️ Quick Edit Notice</h2>
-              <div>
-                <label className="text-xs font-bold text-slate-500">Title</label>
-                <input
-                  type="text"
-                  value={editTitle}
-                  onChange={(e) => setEditTitle(e.target.value)}
-                  className="w-full px-3 py-1.5 border rounded text-slate-800 text-sm"
-                  required
-                />
-              </div>
-              <div>
-                <label className="text-xs font-bold text-slate-500">Body</label>
-                <textarea
-                  value={editBody}
-                  onChange={(e) => setEditBody(e.target.value)}
-                  rows={3}
-                  className="w-full px-3 py-1.5 border rounded text-slate-800 text-sm"
-                  required
-                />
-              </div>
-              <div className="flex gap-2">
-                <button type="submit" className="flex-1 bg-blue-600 text-white py-1.5 rounded text-xs font-medium">
-                  Save Changes
-                </button>
-                <button type="button" onClick={() => setEditId(null)} className="px-3 py-1.5 border rounded text-xs">
-                  Cancel
-                </button>
-              </div>
-            </form>
-          ) : (
-            /* POST Form for Creation */
-            <>
-              <h2 className="text-lg font-bold text-slate-800 mb-3">📢 Post New Notice</h2>
-              <NoticeForm onNoticeCreated={loadNotices} />
-            </>
-          )}
-        </div>
+    <div className="min-h-screen bg-slate-50 font-sans text-slate-900 antialiased selection:bg-indigo-100">
+      
+      <NoticeForm 
+        isOpen={isModalOpen} 
+        onClose={handleCloseModal} 
+        onNoticeCreated={loadNotices} 
+        editingNotice={editingNotice}
+      />
 
-        {/* Right Side: Notices List Screen */}
-        <div className="md:col-span-2 space-y-4">
-          <h1 className="text-2xl font-black text-slate-900 border-b pb-2">📌 Campus Announcements</h1>
+      {/* Custom Delete Confirmation Modal */}
+      {deleteTargetId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-xs">
+          <div className="w-full max-w-sm bg-white rounded-2xl shadow-xl border p-6 text-center animate-in fade-in zoom-in-95 duration-100">
+            <div className="h-12 w-12 bg-rose-50 text-rose-600 rounded-full flex items-center justify-center mx-auto text-xl mb-3">
+              ⚠️
+            </div>
+            <h3 className="text-lg font-bold text-slate-900">Delete Notice?</h3>
+            <p className="text-xs text-slate-500 mt-1 px-2">Are you sure you want to remove this notice? This action cannot be undone.</p>
+            
+            <div className="flex gap-2 mt-5">
+              <button 
+                onClick={() => setDeleteTargetId(null)}
+                className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold py-2 rounded-xl text-xs transition"
+              >
+                No, Keep It
+              </button>
+              <button 
+                onClick={executeCustomDelete}
+                className="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-bold py-2 rounded-xl text-xs transition shadow-sm"
+              >
+                Yes, Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="max-w-7xl mx-auto px-6 py-12">
+        
+        {/* Navbar with Bigger & Dynamic Premium Button */}
+        <header className="flex items-center justify-between border-b border-slate-200 pb-6 mb-10">
+          <div className="flex items-center gap-3">
+            <span className="text-2xl">📌</span>
+            <h1 className="text-2xl font-black tracking-tight text-slate-900">
+              NoticeBoard
+            </h1>
+          </div>
           
-          {loading ? (
-            <p className="text-sm text-slate-500">Refreshing board...</p>
-          ) : notices.length === 0 ? (
-            <p className="text-sm text-slate-400 bg-white p-6 rounded-xl border text-center">Board is clean right now.</p>
-          ) : (
-            <div className="grid grid-cols-1 gap-4">
-              {notices.map((notice) => (
-                <NoticeCard
-                  key={notice.id}
-                  notice={notice}
-                  onDeleteClick={handleDelete}
-                  onEditClick={startEdit}
-                />
+          <button
+            onClick={() => { setEditingNotice(null); setIsModalOpen(true); }}
+            className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-6 py-3 rounded-xl transition-all duration-200 active:scale-95 text-sm shadow-md shadow-indigo-600/10 hover:shadow-lg hover:shadow-indigo-600/20"
+          >
+            + Add New Notice
+          </button>
+        </header>
+
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 items-start">
+          
+          {/* Left Side Filter Column */}
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs lg:sticky lg:top-6">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-4">Categories</h2>
+            <div className="flex flex-row lg:flex-col gap-2 overflow-x-auto pb-2 lg:pb-0 scrollbar-none">
+              {['ALL', 'GENERAL', 'EXAM', 'EVENT', 'ACADEMIC'].map((cat) => (
+                <button
+                  key={cat}
+                  onClick={() => setActiveCategory(cat)}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold text-left whitespace-nowrap transition-all w-full ${
+                    activeCategory === cat 
+                      ? 'bg-slate-900 text-white shadow-sm' 
+                      : 'text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  {cat === 'ALL' ? '🌐 All Notices' : cat}
+                </button>
               ))}
             </div>
-          )}
-        </div>
+          </div>
 
+          {/* Right Cards Board Column */}
+          <div className="lg:col-span-3">
+            {loading ? (
+              <div className="text-center py-24 text-slate-400 text-xs font-semibold tracking-wide animate-pulse">
+                🔄 Syncing live updates...
+              </div>
+            ) : filteredNotices.length === 0 ? (
+              <div className="text-center py-20 bg-white border border-dashed border-slate-200 rounded-2xl p-8 max-w-sm mx-auto shadow-xs">
+                <span className="text-3xl block mb-3">🍃</span>
+                <h3 className="text-sm font-bold text-slate-700">No notices found</h3>
+                <p className="text-xs text-slate-400 mt-1">There are no announcements listed under this segment right now.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {filteredNotices.map((notice) => (
+                  <NoticeCard
+                    key={notice.id}
+                    notice={notice}
+                    onDeleteRequest={(id) => setDeleteTargetId(id)}
+                    onEditClick={handleEditTrigger}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+
+        </div>
       </div>
     </div>
   );
 }
-
